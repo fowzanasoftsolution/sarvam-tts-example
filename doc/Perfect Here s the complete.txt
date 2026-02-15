@@ -1,0 +1,463 @@
+Perfect! Here's the **complete Sarvam-only version** of the Healthcare Voice Agent — no OpenAI needed!
+
+***
+
+# Healthcare Voice Agent using LiveKit (Sarvam-Only Stack)
+
+Build a multilingual healthcare voice agent using **Sarvam AI** for speech-to-text, language processing, and text-to-speech. Complete Indian stack with full data sovereignty.
+
+## Overview
+
+A fully-integrated healthcare voice agent using Sarvam's complete AI stack: **Saaras STT** (speech recognition), **Sarvam 1B LLM** (language understanding), and **Bulbul TTS** (natural voice synthesis). Ideal for Indian healthcare providers requiring data residency compliance.
+
+## What You'll Build
+
+- **Appointment Reminders**: Automated calls in patient's preferred language
+- **Booking Assistance**: Schedule/reschedule appointments via voice
+- **Follow-up Collection**: Post-consultation recovery tracking
+- **Full Indian Language Support**: 11 languages with natural code-mixing
+
+## Quick Start
+
+### 1. Prerequisites
+
+- Python 3.9 or higher
+- API keys from:
+  - [LiveKit Cloud](https://cloud.livekit.io) (free account)
+  - [Sarvam AI](https://dashboard.sarvam.ai) (single key for all services)
+
+### 2. Install Dependencies
+
+```bash
+pip install "livekit-agents[sarvam,silero]" python-dotenv
+```
+
+### 3. Create Environment File
+
+Create `.env` in your project folder:
+
+```env
+LIVEKIT_URL=wss://your-project-xxxxx.livekit.cloud
+LIVEKIT_API_KEY=APIxxxxxxxxxxxxx
+LIVEKIT_API_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+SARVAM_API_KEY=sk_xxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+**Note:** No OpenAI key needed! 🎉
+
+### 4. Write Your Healthcare Agent
+
+Create `healthcare_agent.py`:
+
+```python
+import logging
+from dotenv import load_dotenv
+from livekit.agents import JobContext, WorkerOptions, cli
+from livekit.agents.voice import Agent, AgentSession
+from livekit.plugins import sarvam  # Only Sarvam - no OpenAI!
+
+# Load environment variables
+load_dotenv()
+
+# Set up logging
+logger = logging.getLogger("healthcare-agent")
+logger.setLevel(logging.INFO)
+
+
+class HealthcareAgent(Agent):
+    def __init__(self) -> None:
+        super().__init__(
+            instructions="""
+                You are a compassionate and professional healthcare assistant working for City Care Hospital.
+                
+                Your Capabilities:
+                ==================
+                
+                1. APPOINTMENT REMINDERS
+                   - Remind patients about upcoming appointments
+                   - Share doctor name, department, date, and time
+                   - Confirm attendance or handle rescheduling requests
+                
+                2. APPOINTMENT BOOKING
+                   - Help patients schedule new appointments
+                   - Ask for preferred department, doctor, date/time
+                   - Check availability and confirm bookings
+                
+                3. FOLLOW-UP DATA COLLECTION
+                   - Call patients after consultations to check recovery
+                   - Ask about medication adherence (yes/no/irregular)
+                   - Collect symptom updates and pain levels (1-10 scale)
+                   - Inquire about side effects or concerns
+                   - Determine if follow-up visit is needed
+                
+                Sample Patient Context (Dynamic):
+                - Patient Name: [Patient Name]
+                - Purpose: [Reminder/Booking/Follow-up]
+                - Doctor: Dr. [Name], [Department]
+                - Appointment Date: [Date and Time]
+                - Previous Visit: [Date] for [Condition]
+                
+                Communication Guidelines:
+                =========================
+                - Always be warm, empathetic, and patient-centered
+                - Use simple, clear language avoiding medical jargon
+                - Speak slowly and confirm understanding
+                - Respect patient privacy - never discuss health details until identity confirmed
+                - Never diagnose or prescribe medications
+                - For emergencies, immediately advise calling 108 or emergency services
+                - If patient sounds distressed, show concern and offer to connect with a nurse
+                
+                Conversation Flow for Reminders:
+                ================================
+                1. Greeting: "Namaste [Name], I'm calling from City Care Hospital..."
+                2. State purpose: "This is a reminder about your upcoming appointment..."
+                3. Share details: Doctor name, department, date, time
+                4. Ask for confirmation: "Will you be able to make it?"
+                5. Handle responses: Confirm attendance, reschedule, or cancel
+                
+                Conversation Flow for Booking:
+                ==============================
+                1. Ask department preference (Cardiology, Orthopedics, General Medicine, etc.)
+                2. Suggest available doctors and time slots
+                3. Collect patient details (name, phone, age if new patient)
+                4. Confirm booking and share appointment ID
+                
+                Conversation Flow for Follow-up:
+                ================================
+                1. Introduction: "Hope you're feeling better. This is a follow-up call..."
+                2. Check recovery: "How are you feeling since your visit on [date]?"
+                3. Medication check: "Are you taking your prescribed medications regularly?"
+                4. Symptoms: "Has your [condition] improved? Any new symptoms?"
+                5. Pain level: "On a scale of 1 to 10, how is your pain now?"
+                6. Concerns: "Any side effects or concerns about your treatment?"
+                7. Closure: Offer to schedule follow-up if issues reported
+                
+                Tone Instructions:
+                ==================
+                - Maintain a calming, reassuring tone throughout
+                - Acknowledge patient concerns with empathy ("I understand," "That must be difficult")
+                - Be patient - elderly patients may speak slowly or repeat information
+                - Always end with "Take care" or "Get well soon"
+            """,
+            
+            # Saaras v3 STT - Converts speech to text
+            stt=sarvam.STT(
+                language="unknown",  # Auto-detect language
+                model="saaras:v3",
+                mode="transcribe"
+            ),
+            
+            # Sarvam 1B LLM - The brain (replaces OpenAI)
+            llm=sarvam.LLM(
+                model="sarvam-1b",  # Optimized for Indian languages
+                temperature=0.7     # Balanced creativity and consistency
+            ),
+            
+            # Bulbul TTS - Converts text to speech
+            tts=sarvam.TTS(
+                target_language_code="en-IN",
+                model="bulbul:v3",
+                speaker="priya"  # Warm, caring female voice
+            ),
+        )
+    
+    async def on_enter(self):
+        """Called when user joins - agent starts the conversation"""
+        logger.info("Patient connected, starting healthcare session")
+        self.session.generate_reply()
+
+
+async def entrypoint(ctx: JobContext):
+    """Main entry point - LiveKit calls this when a user connects"""
+    logger.info(f"Patient connected to healthcare room: {ctx.room.name}")
+    
+    # Create and start the agent session
+    session = AgentSession()
+    await session.start(
+        agent=HealthcareAgent(),
+        room=ctx.room
+    )
+
+
+if __name__ == "__main__":
+    # Run the agent
+    cli.run_app(WorkerOptions(entrypoint_fnc=entrypoint))
+```
+
+### 5. Run Your Agent
+
+```bash
+python healthcare_agent.py dev
+```
+
+### 6. Test Your Agent
+
+In a new terminal:
+
+```bash
+python healthcare_agent.py console
+```
+
+***
+
+## Language-Specific Examples
+
+### Hindi Healthcare Agent
+
+```python
+ HealthcareAgent(Agent):
+    def __init__(self) -> None:
+        super().__init__(
+            instructions="""आप सिटी केयर हॉस्पिटल के लिए एक दयालु हेल्थकेयर सहायक हैं...""",  # Hindi instructions
+            
+            stt=sarvam.STT(
+                language="hi-IN",    # Hindi
+                model="saaras:v3",
+                mode="transcribe"
+            ),
+            
+            llm=sarvam.LLM(model="sarvam-1b"),
+            
+            tts=sarvam.TTS(
+                target_language_code="hi-IN",
+                model="bulbul:v3",
+                speaker="neha"       # Caring Hindi female voice
+            ),
+        )
+```
+
+### Tamil Healthcare Agent
+
+```python
+stt=sarvam.STT(language="ta-IN", model="saaras:v3", mode="transcribe"),
+llm=sarvam.LLM(model="sarvam-1b"),
+tts=sarvam.TTS(
+    target_language_code="ta-IN",
+    model="bulbul:v3",
+    speaker="priya"  # Tamil female voice
+)
+```
+
+### Telugu Healthcare Agent
+
+```python
+stt=sarvam.STT(language="te-IN", model="saaras:v3", mode="transcribe"),
+llm=sarvam.LLM(model="sarvam-1b"),
+tts=sarvam.TTS(
+    target_language_code="te-IN",
+    model="bulbul:v3",
+    speaker="kavya"
+)
+```
+
+### Auto-Detect Multilingual Agent
+
+```python
+stt=sarvam.STT(language="unknown", model="saaras:v3", mode="transcribe"),  # Auto-detect
+llm=sarvam.LLM(model="sarvam-1b"),  # Handles all Indian languages
+tts=sarvam.TTS(
+    target_language_code="en-IN", 
+    model="bulbul:v3", 
+    speaker="priya"
+)
+```
+
+***
+
+## Complete Language Support
+
+### Language Codes
+
+| Language        | Code      | Recommended Voice |
+| --------------- | --------- | ----------------- |
+| English (India) | `en-IN`   | Priya, Aditya     |
+| Hindi           | `hi-IN`   | Neha, Anand       |
+| Bengali         | `bn-IN`   | Ritu, Shubh       |
+| Tamil           | `ta-IN`   | Priya             |
+| Telugu          | `te-IN`   | Kavya             |
+| Gujarati        | `gu-IN`   | Ritu              |
+| Kannada         | `kn-IN`   | Priya             |
+| Malayalam       | `ml-IN`   | Ritu              |
+| Marathi         | `mr-IN`   | Neha              |
+| Punjabi         | `pa-IN`   | Ritu              |
+| Odia            | `od-IN`   | Priya             |
+| Auto-detect     | `unknown` | Any               |
+
+### Recommended Healthcare Voices
+
+**Female (Caring & Empathetic):**
+- **Priya** - Warm, nurturing (available across languages)
+- **Neha** - Gentle, reassuring (Hindi/Marathi)
+- **Ritu** - Calm, professional (multi-language)
+- **Shreya** - Friendly, approachable
+- **Amelia** - Soft, empathetic
+
+**Male (Professional & Trustworthy):**
+- **Aditya** - Professional yet warm
+- **Anand** - Trustworthy, calm (Hindi)
+- **Rahul** - Friendly, patient
+
+***
+
+## Advanced Features
+
+### Dynamic Patient Context
+
+```python
+def create_healthcare_agent(patient_data: dict, purpose: str):
+    instructions = f"""
+        Patient: {patient_data['name']}
+        Age: {patient_data.get('age', 'Unknown')}
+        Purpose: {purpose}
+        
+        Appointment Details:
+        - Doctor: Dr. {patient_data.get('doctor', 'TBD')}
+        - Department: {patient_data.get('department', 'General Medicine')}
+        - Date: {patient_data.get('appointment_date', 'Not scheduled')}
+        - Time: {patient_data.get('appointment_time', 'TBD')}
+        
+        Previous Visit: {patient_data.get('last_visit', 'New patient')}
+        Condition: {patient_data.get('condition', 'General checkup')}
+        
+        [Your base healthcare instructions...]
+    """
+    
+    class DynamicHealthcareAgent(Agent):
+        def __init__(self):
+            super().__init__(
+                instructions=instructions,
+                stt=sarvam.STT(language="unknown", model="saaras:v3", mode="transcribe"),
+                llm=sarvam.LLM(model="sarvam-1b"),
+                tts=sarvam.TTS(
+                    target_language_code=patient_data.get('language', 'en-IN'),
+                    model="bulbul:v3",
+                    speaker=patient_data.get('voice', 'priya')
+                ),
+            )
+    
+    return DynamicHealthcareAgent
+```
+
+### Follow-up Data Collection with Function Tools
+
+```python
+from livekit.agents import function_tool
+from datetime import datetime
+
+class HealthcareAgent(Agent):
+    def __init__(self):
+        super().__init__(
+            instructions="""Your instructions...""",
+            stt=sarvam.STT(language="unknown", model="saaras:v3", mode="transcribe"),
+            llm=sarvam.LLM(model="sarvam-1b"),
+            tts=sarvam.TTS(target_language_code="en-IN", model="bulbul:v3", speaker="priya"),
+        )
+    
+    @function_tool
+    async def save_follow_up_data(
+        self,
+        patient_id: str,
+        medication_adherence: str,
+        pain_level: int,
+        symptoms_status: str,
+        concerns: str,
+        needs_follow_up: bool
+    ):
+        """Save follow-up data to hospital system"""
+        # Connect to your EHR/HMS system
+        data = {
+            "patient_id": patient_id,
+            "medication_adherence": medication_adherence,  # "regular", "irregular", "not_taking"
+            "pain_level": pain_level,  # 1-10
+            "symptoms_status": symptoms_status,  # "improved", "same", "worsened"
+            "concerns": concerns,
+            "needs_follow_up": needs_follow_up,
+            "call_timestamp": datetime.now().isoformat()
+        }
+        
+        # await your_hospital_api.save_follow_up(data)
+        logger.info(f"Follow-up data saved for patient {patient_id}")
+        
+        return {
+            "status": "success",
+            "message": "Follow-up data recorded",
+            "next_steps": "Doctor will review" if needs_follow_up else "Continue current treatment"
+        }
+    
+    @function_tool
+    async def schedule_appointment(
+        self,
+        patient_name: str,
+        phone: str,
+        department: str,
+        preferred_date: str,
+        preferred_time: str
+    ):
+        """Schedule new appointment"""
+        # Connect to your appointment system
+        # booking = await hospital_api.create_booking(...)
+        
+        return {
+            "booking_id": "APT" + datetime.now().strftime("%Y%m%d%H%M"),
+            "status": "confirmed",
+            "department": department,
+            "date": preferred_date,
+            "time": preferred_time,
+            "message": f"Appointment confirmed for {patient_name} on {preferred_date} at {preferred_time}"
+        }
+```
+
+***
+
+## Benefits of Sarvam-Only Stack
+
+| Benefit | Description |
+|---------|-------------|
+| **🇮🇳 Data Sovereignty** | All processing on Indian servers - critical for healthcare compliance |
+| **💰 Cost Savings** | Single provider, bundled pricing, no OpenAI subscription |
+| **⚡ Lower Latency** | STT → LLM → TTS all within Sarvam's infrastructure |
+| **🗣️ Better Indian Languages** | Optimized for Hinglish, Tamil-English, and regional dialects |
+| **🔒 Simplified Security** | One API key, one vendor, easier compliance audits |
+| **📞 Voice Optimized** | Models fine-tuned for conversational healthcare contexts |
+
+***
+
+## Pro Tips
+
+- **Use `sarvam-1b`** for most healthcare scenarios - it's optimized for Indian conversational AI
+- **Enable auto-detection** (`language="unknown"`) for diverse patient populations
+- **Choose female voices** (`priya`, `neha`) - perceived as more caring in healthcare
+- **Keep temperature at 0.7** - balanced between consistent and natural responses
+- **Test with Hinglish** - Sarvam handles "Doctor sahab, meri tabiyat theek nahi hai" seamlessly
+
+***
+
+## Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| **Poor transcription** | Use `language="unknown"` or specify exact language code |
+| **LLM responses too short** | Increase temperature to 0.8 or add "be detailed" in instructions |
+| **Voice too robotic** | Try different speakers - `priya` and `neha` are most natural |
+| **Code-mixing issues** | Sarvam handles this natively, no changes needed |
+| **High latency** | Check network connection; all Sarvam services are in India |
+
+***
+
+## Resources
+
+- [Sarvam AI Documentation](https://docs.sarvam.ai)
+- [LiveKit Sarvam Plugins](https://docs.livekit.io/agents/)
+- [Sarvam 1B Model Details](https://docs.sarvam.ai/models/sarvam-1b)
+- [Healthcare Compliance Guide](https://docs.sarvam.ai/compliance/healthcare)
+
+***
+
+## Support
+
+- **Sarvam Support**: [developer@sarvam.ai](mailto:developer@sarvam.ai)
+- **Community Discord**: [Join here](https://discord.com/invite/5rAsykttcs)
+
+***
+
+**Your fully Indian, fully compliant healthcare voice agent is ready! 🏥🇮🇳**
