@@ -6,7 +6,7 @@ This project implements a voice-based healthcare agent using LiveKit and Sarvam 
 
 - **Voice Interaction**: Real-time voice conversation with low latency.
 - **Sarvam AI Integration**:
-  - **LLM**: Sarvam-1B (optimized for Indian languages/context).
+  - **LLM**: Sarvam-m (optimized for Indian languages/context).
   - **STT**: Saaras v3 (Speech-to-Text).
   - **TTS**: Bulbul v3 (Text-to-Speech) with the "priya" voice.
 - **Healthcare Capabilities**:
